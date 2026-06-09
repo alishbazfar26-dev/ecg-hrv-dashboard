@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Telemetry Dashboard — ECG & HRV Analysis</title>
+  <meta name="description" content="Clinical-grade interactive ECG and Heart Rate Variability dashboard.">
+  <link rel="stylesheet" href="index.css">
+  <script src="https://cdn.plot.ly/plotly-2.24.1.min.js"></script>
+</head>
+<body>
+
+<!-- ════ HEADER ════════════════════════════════════════════════ -->
+<header>
+  <div class="h-left">
+    <h1>The Telemetry Dashboard</h1>
+    <span class="h-badge">ECG · HRV</span>
+    <span class="h-meta" id="lbl-filename">sample_ecg.csv</span>
+    <span class="h-meta" id="lbl-details">250 Hz · 5:00</span>
+  </div>
+  <div class="h-right">
+    <div class="status-pill">
+      <span class="s-dot"></span>
+      <span id="lbl-status">Live Analysis</span>
+    </div>
+    <div class="file-wrap">
+      <button class="btn btn-primary">
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5z"/>
+          <path d="M7.646 1.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 2.707V11.5a.5.5 0 0 1-1 0V2.707L5.354 4.854a.5.5 0 1 1-.708-.708l3-3z"/>
+        </svg>
+        Upload ECG
+      </button>
+      <input type="file" id="file-upload" accept=".csv,.txt">
+    </div>
+    <button id="btn-load-sample" class="btn">&#x21BB; Sample</button>
+    <button id="btn-reset" class="btn">&#x21BA; Reset Peaks</button>
+    <button id="btn-export" class="btn"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5z"/><path d="M7.646 1.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 2.707V11.5a.5.5 0 0 1-1 0V2.707L5.354 4.854a.5.5 0 1 1-.708-.708l3-3z"/></svg> Export CSV</button>
+  </div>
+</header>
+
+<!-- ════ DASHBOARD GRID ════════════════════════════════════════ -->
+<div class="grid">
+
+  <!-- ROW 1: ECG Waveform (full width) -->
+  <div class="card g-ecg">
+    <div class="card-hdr">
+      <span class="card-title">Raw ECG Waveform &nbsp;·&nbsp; Pan-Tompkins Peak Detection</span>
+      <div class="hdr-right">
+        <span class="card-meta">Click=Delete Peak &nbsp;|&nbsp; Shift+Click=Toggle Ectopic</span>
+        <span class="tag tag-c" id="lbl-peaks-count">— beats</span>
+      </div>
+    </div>
+    <!-- KPI Strip -->
+    <div class="kpi-row">
+      <div class="kpi-box">
+        <span class="kpi-v" id="kpi-hr">—</span>
+        <span class="kpi-l">HR bpm</span>
+      </div>
+      <div class="kpi-box">
+        <span class="kpi-v t" id="kpi-sdnn">—</span>
+        <span class="kpi-l">SDNN ms</span>
+      </div>
+      <div class="kpi-box">
+        <span class="kpi-v p" id="kpi-rmssd">—</span>
+        <span class="kpi-l">RMSSD ms</span>
+      </div>
+      <div class="kpi-box">
+        <span class="kpi-v y" id="kpi-pnn50">—</span>
+        <span class="kpi-l">pNN50 %</span>
+      </div>
+      <div class="kpi-box">
+        <span class="kpi-v pk" id="kpi-lfhf">—</span>
+        <span class="kpi-l">LF/HF</span>
+      </div>
+      <div class="kpi-box">
+        <span class="kpi-v t" id="kpi-sd1">—</span>
+        <span class="kpi-l">SD1 ms</span>
+      </div>
+      <div class="kpi-box">
+        <span class="kpi-v p" id="kpi-sd2">—</span>
+        <span class="kpi-l">SD2 ms</span>
+      </div>
+      <div class="kpi-box">
+        <span class="kpi-v" id="kpi-sampen">—</span>
+        <span class="kpi-l">SampEn</span>
+      </div>
+      <div class="kpi-spacer"></div>
+      <div class="ecg-legend">
+        <span class="legend-lbl">
+          <span class="legend-dot" style="border-color:var(--teal);display:inline-block;width:8px;height:8px;border-radius:50%;border:2px solid;vertical-align:middle;margin-right:3px;"></span>Normal
+        </span>
+        <span class="legend-lbl">
+          <span class="legend-sq" style="border-color:var(--red);display:inline-block;width:8px;height:8px;border:2px solid;vertical-align:middle;margin-right:3px;"></span>PVC Ectopic
+        </span>
+        <span class="h-meta" id="kpi-window">View: 0–30 s</span>
+      </div>
+    </div>
+    <!-- Detection Controls -->
+    <div class="ctrl-row">
+      <div class="ctrl-item">
+        <label for="slider-threshold">Threshold</label>
+        <input type="range" id="slider-threshold" min="10" max="95" value="40">
+        <span class="ctrl-val" id="val-threshold">40%</span>
+      </div>
+      <div class="ctrl-item">
+        <label for="slider-min-dist">Min Interval</label>
+        <input type="range" id="slider-min-dist" min="200" max="600" step="50" value="350">
+        <span class="ctrl-val" id="val-min-dist">350 ms</span>
+      </div>
+      <span class="ctrl-hint">Zoom/Pan to update Local metrics automatically</span>
+    </div>
+    <!-- ECG Plot -->
+    <div class="card-body">
+      <div class="plot-box" id="ecg-wrap">
+        <div id="ecg-chart"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROW 2-3, COL 1: HRV Metrics Table (spans 2 rows) -->
+  <div class="card g-metrics">
+    <div class="card-hdr">
+      <span class="card-title">HRV Measures</span>
+      <div class="hdr-right">
+        <span class="tag tag-c">Global</span>
+        <span class="tag tag-t">Local</span>
+        <span class="tag tag-p">Footprint</span>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="tbl-wrap">
+        <table class="hrv-tbl">
+          <thead>
+            <tr>
+              <th style="text-align:left">Measure</th>
+              <th>Global</th>
+              <th>Local</th>
+              <th>Footprint</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="sec"><td colspan="4">Time Domain</td></tr>
+            <tr><td class="mn">Mean RR (ms)</td> <td class="vg" id="m-meanRR-global">—</td>    <td class="vl" id="m-meanRR-local">—</td>    <td class="vf" id="m-meanRR-footprint">—</td></tr>
+            <tr><td class="mn">HR (bpm)</td>      <td class="vg" id="m-hr-global">—</td>        <td class="vl" id="m-hr-local">—</td>        <td class="vf" id="m-hr-footprint">—</td></tr>
+            <tr><td class="mn">SDNN (ms)</td>     <td class="vg" id="m-sdnn-global">—</td>      <td class="vl" id="m-sdnn-local">—</td>      <td class="vf" id="m-sdnn-footprint">—</td></tr>
+            <tr><td class="mn">RMSSD (ms)</td>    <td class="vg" id="m-rmssd-global">—</td>     <td class="vl" id="m-rmssd-local">—</td>     <td class="vf" id="m-rmssd-footprint">—</td></tr>
+            <tr><td class="mn">pNN50 (%)</td>     <td class="vg" id="m-pnn50-global">—</td>     <td class="vl" id="m-pnn50-local">—</td>     <td class="vf" id="m-pnn50-footprint">—</td></tr>
+            <tr><td class="mn">rrHRV Median</td>  <td class="vg" id="m-rrHRVMedian-global">—</td><td class="vl" id="m-rrHRVMedian-local">—</td><td class="vf" id="m-rrHRVMedian-footprint">—</td></tr>
+            <tr><td class="mn">IQR (ms)</td>      <td class="vg" id="m-iqr-global">—</td>       <td class="vl" id="m-iqr-local">—</td>       <td class="vf" id="m-iqr-footprint">—</td></tr>
+            <tr><td class="mn">stdDiff</td>       <td class="vg" id="m-stdDiff-global">—</td>   <td class="vl" id="m-stdDiff-local">—</td>   <td class="vf" id="m-stdDiff-footprint">—</td></tr>
+            <tr><td class="mn">TRI</td>           <td class="vg" id="m-tri-global">—</td>       <td class="vl" id="m-tri-local">—</td>       <td class="vf" id="m-tri-footprint">—</td></tr>
+            <tr><td class="mn">TINN (ms)</td>     <td class="vg" id="m-tinn-global">—</td>      <td class="vl" id="m-tinn-local">—</td>      <td class="vf" id="m-tinn-footprint">—</td></tr>
+            <tr class="sec"><td colspan="4">Non-Linear</td></tr>
+            <tr><td class="mn">SD1 (ms)</td>      <td class="vg" id="m-sd1-global">—</td>       <td class="vl" id="m-sd1-local">—</td>       <td class="vf" id="m-sd1-footprint">—</td></tr>
+            <tr><td class="mn">SD2 (ms)</td>      <td class="vg" id="m-sd2-global">—</td>       <td class="vl" id="m-sd2-local">—</td>       <td class="vf" id="m-sd2-footprint">—</td></tr>
+            <tr><td class="mn">SD1/SD2</td>       <td class="vg" id="m-sd1sd2-global">—</td>    <td class="vl" id="m-sd1sd2-local">—</td>    <td class="vf" id="m-sd1sd2-footprint">—</td></tr>
+            <tr><td class="mn">SampEn</td>        <td class="vg" id="m-sampen-global">—</td>    <td class="vl" id="m-sampen-local">—</td>    <td class="vf" id="m-sampen-footprint">—</td></tr>
+            <tr class="sec"><td colspan="4">Frequency Domain</td></tr>
+            <tr><td class="mn">LF (ms²)</td>      <td class="vg" id="m-lf-global">—</td>        <td class="vl" id="m-lf-local">—</td>        <td class="vf" id="m-lf-footprint">—</td></tr>
+            <tr><td class="mn">HF (ms²)</td>      <td class="vg" id="m-hf-global">—</td>        <td class="vl" id="m-hf-local">—</td>        <td class="vf" id="m-hf-footprint">—</td></tr>
+            <tr><td class="mn">LF/HF Ratio</td>   <td class="vg" id="m-lfhf-global">—</td>      <td class="vl" id="m-lfhf-local">—</td>      <td class="vf" id="m-lfhf-footprint">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="tbl-footer">
+        <button id="btn-save-footprint" class="btn btn-primary" style="font-size:.65rem;padding:3px 8px;">Save Baseline</button>
+        <button id="btn-clear-footprint" class="btn" style="font-size:.65rem;padding:3px 8px;">Clear</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROW 2, COL 2: Local Return Map (Poincaré) -->
+  <div class="card g-local">
+    <div class="card-hdr">
+      <span class="card-title">Local Return Map</span>
+      <div class="hdr-right">
+        <span class="tag tag-t">Poincaré · Zoom Window</span>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="plot-box" id="poincare-local-wrap" style="height:300px;width:100%;">
+        <div id="poincare-local-chart"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROW 2, COL 3-4: PSD Spectrum -->
+  <div class="card g-psd">
+    <div class="card-hdr">
+      <span class="card-title">Spectrum of RR Tachogram</span>
+      <div class="hdr-right">
+        <span class="tag tag-c">LF 0.04–0.15 Hz</span>
+        <span class="tag tag-t">HF 0.15–0.40 Hz</span>
+        <span class="tag tag-y" id="lbl-lfhf-ratio">LF/HF —</span>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="plot-box" id="psd-wrap">
+        <div id="psd-chart"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROW 3, COL 2-3: Segmentwise HRV -->
+  <div class="card g-segment">
+    <div class="card-hdr">
+      <span class="card-title">Segmentwise HRV Analysis</span>
+      <div class="hdr-right">
+        <span class="card-meta">2-min sliding window · 5 s step</span>
+        <span class="tag tag-c">HF</span>
+        <span class="tag tag-r">RMSSD</span>
+        <span class="tag tag-p">rrMedian</span>
+        <span class="tag tag-t">SD1/SD2</span>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="plot-box" id="segment-wrap">
+        <div id="segment-chart"></div>
+      </div>
+    </div>
+  </div>
+
+  
+
+</div><!-- /grid -->
+
+<!-- Loader -->
+<div id="loading-overlay" class="loader">
+  <div class="spinner"></div>
+  <p id="loading-message">Analyzing ECG Signal…</p>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="toast"><span id="toast-msg"></span></div>
+
+<script src="ecg_processor.js"></script>
+<script src="hrv_analyzer.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
